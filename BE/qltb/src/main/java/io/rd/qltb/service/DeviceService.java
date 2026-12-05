@@ -443,7 +443,7 @@ public class DeviceService {
         deviceDTO.setCreatedBy(device.getCreatedBy());
         deviceDTO.setUpdatedBy(device.getUpdatedBy());
         deviceDTO.setSupplier(device.getSupplier());
-
+        deviceDTO.setModelCode(device.getModelCode());
         // Sao chép DeviceGroup có kiểm soát
         if (device.getGroup() != null) {
             DeviceGroup groupCopy = new DeviceGroup();
@@ -571,6 +571,7 @@ public class DeviceService {
         device.setCreatedBy(deviceDTO.getCreatedBy());
         device.setUpdatedBy(deviceDTO.getUpdatedBy());
         device.setSupplier(deviceDTO.getSupplier());
+        device.setModelCode(deviceDTO.getModelCode());
         final DeviceGroup group = deviceDTO.getGroup() == null ? null : deviceGroupRepository.findById(deviceDTO.getGroup().getId())
                 .orElseThrow(() -> new NotFoundException("group not found"));
         device.setGroup(group);

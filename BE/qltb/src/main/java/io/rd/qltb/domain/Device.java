@@ -110,8 +110,8 @@ public class Device {
 
     @Column
     private String createdBy;
-//    @Column
-//    private String qrCode;
+    @Column
+    private String modelCode;
 
     @Column
     private String updatedBy;

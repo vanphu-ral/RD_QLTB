@@ -90,7 +90,7 @@ public class DeviceDTO {
     private Line line;
 
     private Branch branch;
-
+    private String modelCode;
     private Team team;
     private Integer isHadDataPlanReport;
     private LocalDateTime plannedTime;//Thời gian được ấn định trên ke hoach.
