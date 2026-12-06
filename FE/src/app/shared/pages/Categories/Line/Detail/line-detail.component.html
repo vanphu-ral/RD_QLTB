@@ -16,8 +16,8 @@
         </p-floatlabel>
       </div>
     </div>
-
-    <div class="row my-3">
+    
+     <div class="row my-3">
       <div class="col-12">
         <p-floatlabel variant="on">
           <p-select [(ngModel)]="model.team" [options]="listTeams" optionLabel="name" [fluid]="true" [disabled]="isViewMode"
@@ -26,6 +26,129 @@
           <label for="team">Tên tổ</label>
         </p-floatlabel>
       </div>
+    </div>
+    
+    <div class="row my-3">
+      <div class="col-4">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="computingProductivity" name="computingProductivity"
+            [(ngModel)]="model.computingProductivity" [disabled]="isViewMode" [fluid]="true" />
+          <label for="computingProductivity">Năng suất tính toán</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-4">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="cycleTime" name="cycleTime"
+            [(ngModel)]="model.cycleTime" [disabled]="isViewMode" [fluid]="true" />
+          <label for="cycleTime">Cycletime</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-4">
+        <p-floatlabel variant="on">
+          <p-select [(ngModel)]="model.lineType" [options]="listLineType" [fluid]="true" [disabled]="isViewMode"
+            [showClear]="true" [appendTo]="'body'" id="lineType" name="lineType">
+          </p-select>
+          <label for="lineType">Loại dây chuyền</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <div class="row my-3">
+      <div class="col-3">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="employeeEnroll" name="employeeEnroll"
+            [(ngModel)]="model.employeeEnroll" [disabled]="isViewMode" [fluid]="true" />
+          <label for="employeeEnroll">Số lao động định biên</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-3">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="maxDailyOutput" name="maxDailyOutput"
+            [(ngModel)]="model.maxDailyOutput" [disabled]="isViewMode" [fluid]="true" />
+          <label for="maxDailyOutput">Sản lượng tối đa/ngày</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-3">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="maxShiftOutput" name="maxShiftOutput"
+            [(ngModel)]="model.maxShiftOutput" [disabled]="isViewMode" [fluid]="true" />
+          <label for="maxShiftOutput">Sản lượng tối đa/ca</label>
+        </p-floatlabel>
+      </div>
+      <div class="col-3">
+        <p-floatlabel variant="on">
+          <input pInputText type="number" id="batchesPerDay" name="batchesPerDay"
+            [(ngModel)]="model.batchesPerDay" [disabled]="isViewMode" [fluid]="true" />
+          <label for="batchesPerDay">Số lượng đợt/ngày</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+
+    <div class="d-flex justify-content-between align-items-center my-3">
+      <h5 class="m-0 text-900 font-bold">Cấu hình dây chuyền</h5>
+      <p-button *ngIf="!isViewMode" label="Thêm dòng" icon="pi pi-plus-circle"
+        styleClass="p-button-success p-button-outlined" (onClick)="addOperationRow()"></p-button>
+    </div>
+
+    <div class="table-responsive">
+      <p-table [value]="operationSetupRows" responsiveLayout="scroll">
+        <ng-template pTemplate="header">
+          <tr>
+            <th style="width: 160px;">Type</th>
+            <th style="width: 120px;">Stage Num</th>
+            <th>Mã công đoạn/máy</th>
+            <th class="text-center" style="width: 80px;">Input</th>
+            <th class="text-center" style="width: 80px;">Output</th>
+            <th *ngIf="!isViewMode" class="text-center" style="width: 200px;">Thao tác</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row let-i="rowIndex">
+          <tr>
+            <td>
+              <p-select [(ngModel)]="row.type" [ngModelOptions]="{standalone: true}"
+                [options]="listMachineType" optionLabel="label" optionValue="value"
+                [filter]="true" [showClear]="true" appendTo="body"
+                [disabled]="isViewMode" [fluid]="true" placeholder="-- Chọn Type --">
+              </p-select>
+            </td>
+            <td>
+              <input pInputText [(ngModel)]="row.stageNum" [ngModelOptions]="{standalone: true}"
+                [readonly]="true" [disabled]="isViewMode" class="w-100 text-center" />
+            </td>
+            <td>
+              <p-select [(ngModel)]="row.processMachineCode" [ngModelOptions]="{standalone: true}"
+                [options]="listDevices" optionLabel="displayLabel" optionValue="code"
+                [filter]="true" [showClear]="true" appendTo="body"
+                [virtualScroll]="true" [virtualScrollItemSize]="38" [scrollHeight]="'300px'"
+                [resetFilterOnHide]="true" (onChange)="onDeviceSelect(row, $event)"
+                [disabled]="isViewMode" [fluid]="true" placeholder="-- Chọn thiết bị --">
+              </p-select>
+            </td>
+            <td class="text-center">
+              <p-checkbox [(ngModel)]="row.input" [ngModelOptions]="{standalone: true}"
+                [binary]="true" [disabled]="isViewMode"></p-checkbox>
+            </td>
+            <td class="text-center">
+              <p-checkbox [(ngModel)]="row.output" [ngModelOptions]="{standalone: true}"
+                [binary]="true" [disabled]="isViewMode"></p-checkbox>
+            </td>
+            <td *ngIf="!isViewMode" class="text-center">
+              <p-button icon="pi pi-arrow-up" severity="secondary" class="m-1"
+                [disabled]="i === 0" (onClick)="moveOperationRowUp(i)"></p-button>
+              <p-button icon="pi pi-arrow-down" severity="secondary" class="m-1"
+                [disabled]="i === operationSetupRows.length - 1" (onClick)="moveOperationRowDown(i)"></p-button>
+              <p-button icon="pi pi-trash" severity="danger" class="m-1"
+                (onClick)="removeOperationRow(i)"></p-button>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td [attr.colspan]="isViewMode ? 5 : 6" class="text-center">Chưa có công đoạn nào được cấu hình</td>
+          </tr>
+        </ng-template>
+      </p-table>
     </div>
 
     <div class="row my-3">

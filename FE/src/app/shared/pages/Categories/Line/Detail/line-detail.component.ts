@@ -12,6 +12,8 @@ import _ from 'lodash';
 import { Team } from '../../../../models/Catogories/team.model';
 import { Line } from '../../../../models/Catogories/line.model';
 import { TeamService } from '../../Team/Service/team.service';
+import { DeviceService } from '../../../DeviceManager/Device/Service/device.service';
+import { MACHINE_TYPE_OPTIONS } from '../../../../enums/machine-type.enum';
 
 @Component({
   selector: 'app-line-detail',
@@ -23,22 +25,60 @@ import { TeamService } from '../../Team/Service/team.service';
 export class LineDetailComponent extends BasePageComponent<Line> {
 
   listTeams: any[] = [];
-  listUsers: any[] = []
+  listUsers: any[] = [];
+  listDevices: any[] = [];
+  listLineType: string[] = [
+    'line_HoanChinh', 'line_KimLoai', 'line_LRLKDT',
+    'line_Nhua', 'line_SMT', 'line_Son', 'line_THT',
+  ];
+  listMachineType: { label: string; value: string }[] = MACHINE_TYPE_OPTIONS;
+  operationSetupRows: any[] = [];
 
   constructor(
     protected override apiService: LineService,
     private teamApi: TeamService,
+    private deviceApi: DeviceService,
   ) {
     super(apiService);
   }
 
   override ngOnInit(): void {
     super.ngOnInit();
-    if(!this.isAddMode) {
+    if (this.isAddMode) {
+      this.model.computingProductivity ??= 0;
+      this.model.cycleTime ??= 0;
+      this.model.employeeEnroll ??= 0;
+      this.model.maxDailyOutput ??= 0;
+      this.model.maxShiftOutput ??= 0;
+      this.model.batchesPerDay ??= 0;
+    } else {
       this.model.manager = _.split(this.model.manager, ',');
+      if (this.model.operationSetup) {
+        try {
+          const parsed = JSON.parse(this.model.operationSetup);
+          if (Array.isArray(parsed)) {
+            this.operationSetupRows = parsed.map((item: any, idx: number) => ({
+              type: this.normalizeMachineType(item.type),
+              stageNum: (idx + 1).toString(),
+              processMachineCode: item.processMachineCode || '',
+              input: item.input === 1 || item.input === true,
+              output: item.output === 1 || item.output === true,
+            }));
+          }
+        } catch {
+          this.operationSetupRows = [];
+        }
+      }
     }
     this.teamApi.getAll().subscribe((teams) => {
       this.listTeams = teams;
+      this.cdr.detectChanges();
+    });
+    this.deviceApi.getAll().subscribe((devices) => {
+      this.listDevices = (devices || []).map((d: any) => ({
+        ...d,
+        displayLabel: d.code ? `${d.code} - ${d.name || ''}` : (d.name || ''),
+      }));
       this.cdr.detectChanges();
     });
     this.apiService.getUsers().subscribe(users => {
@@ -55,9 +95,80 @@ export class LineDetailComponent extends BasePageComponent<Line> {
     })
   }
 
+  private normalizeMachineType(value: any): string {
+    if (value === null || value === undefined) return '';
+    const str = String(value).trim();
+    return /^\d+$/.test(str) ? `Type ${str}` : str;
+  }
+
+  onDeviceSelect(row: any, event: any): void {
+    const code = event?.value;
+    const device = this.listDevices.find((d: any) => d.code === code);
+    if (device?.machineType) {
+      row.type = device.machineType;
+    }
+  }
+
+  private syncStageNumbers(): void {
+    this.operationSetupRows = this.operationSetupRows.map((row, idx) => ({
+      ...row,
+      stageNum: (idx + 1).toString(),
+    }));
+  }
+
+  addOperationRow(): void {
+    this.operationSetupRows = [
+      ...this.operationSetupRows,
+      {
+        type: '',
+        stageNum: (this.operationSetupRows.length + 1).toString(),
+        processMachineCode: '',
+        input: false,
+        output: false,
+      }
+    ];
+  }
+
+  removeOperationRow(index: number): void {
+    this.operationSetupRows = this.operationSetupRows.filter((_, i) => i !== index);
+    this.syncStageNumbers();
+  }
+
+  moveOperationRowUp(index: number): void {
+    if (index <= 0) return;
+    const rows = [...this.operationSetupRows];
+    [rows[index - 1], rows[index]] = [rows[index], rows[index - 1]];
+    this.operationSetupRows = rows;
+    this.syncStageNumbers();
+  }
+
+  moveOperationRowDown(index: number): void {
+    if (index >= this.operationSetupRows.length - 1) return;
+    const rows = [...this.operationSetupRows];
+    [rows[index], rows[index + 1]] = [rows[index + 1], rows[index]];
+    this.operationSetupRows = rows;
+    this.syncStageNumbers();
+  }
+
+  private getNormalizedOperationSetup(): any[] {
+    return this.operationSetupRows.map((row, idx) => ({
+      type: row.type || '',
+      stageNum: (idx + 1).toString(),
+      processMachineCode: row.processMachineCode || '',
+      input: row.input ? 1 : 0,
+      output: row.output ? 1 : 0,
+    }));
+  }
+
   public override save(): void {
     if (this.model) {
       this.model.manager = Util.arrayToString(this.model.manager);
+      const normalizedOp = this.getNormalizedOperationSetup();
+      this.model.operationSetup = JSON.stringify(normalizedOp);
+      this.model.stageArrange = normalizedOp
+        .map(row => row.processMachineCode)
+        .filter((s: string) => !!s && s.trim() !== '')
+        .join(',');
       if (this.isAddMode) {
         this.model = Util.prepareModel(this.model);
         this.model = Util.simplifyMany(this.model, ['team']);

@@ -10,4 +10,13 @@ export class Line {
     updatedAt?: Date;
     manager?: any;
     status?: number;
+    computingProductivity?: number;
+    cycleTime?: number;
+    employeeEnroll?: number;
+    maxDailyOutput?: number;
+    maxShiftOutput?: number;
+    batchesPerDay?: number;
+    lineType?: string;
+    stageArrange?: string;
+    operationSetup?: string;
 }

@@ -36,6 +36,24 @@ public class LineDTO {
 
     private Integer status;
 
+    private Integer computingProductivity;
+
+    private Double cycleTime;
+
+    private Integer employeeEnroll;
+
+    private Double maxDailyOutput;
+
+    private Double maxShiftOutput;
+
+    private Double batchesPerDay;
+
+    private String lineType;
+
+    private String stageArrange;
+
+    private String operationSetup;
+
     private Team team;
 
 }

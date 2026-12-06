@@ -113,6 +113,9 @@ public class Device {
     @Column
     private String modelCode;
 
+    @Column(name = "machine_type", length = 20)
+    private String machineType;
+
     @Column
     private String updatedBy;
 

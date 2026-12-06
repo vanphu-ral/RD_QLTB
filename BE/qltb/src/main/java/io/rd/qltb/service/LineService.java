@@ -9,6 +9,7 @@ import io.rd.qltb.repos.LineRepository;
 import io.rd.qltb.repos.TeamRepository;
 import io.rd.qltb.util.NotFoundException;
 import io.rd.qltb.util.ReferencedException;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -25,12 +26,15 @@ public class LineService {
     private final LineRepository lineRepository;
     private final TeamRepository teamRepository;
     private final ApplicationEventPublisher publisher;
+    private final LineDeviceSyncService lineDeviceSyncService;
 
     public LineService(final LineRepository lineRepository, final TeamRepository teamRepository,
-            final ApplicationEventPublisher publisher) {
+            final ApplicationEventPublisher publisher,
+            final LineDeviceSyncService lineDeviceSyncService) {
         this.lineRepository = lineRepository;
         this.teamRepository = teamRepository;
         this.publisher = publisher;
+        this.lineDeviceSyncService = lineDeviceSyncService;
     }
 
     public List<LineDTO> findAll() {
@@ -51,17 +55,23 @@ public class LineService {
                 .orElseThrow(NotFoundException::new);
     }
 
+    @Transactional
     public Long create(final LineDTO lineDTO) {
         final Line line = new Line();
         mapToEntity(lineDTO, line);
-        return lineRepository.save(line).getId();
+        final Line savedLine = lineRepository.save(line);
+        lineDeviceSyncService.syncFromLineSave(savedLine, null);
+        return savedLine.getId();
     }
 
+    @Transactional
     public void update(final Long id, final LineDTO lineDTO) {
         final Line line = lineRepository.findById(id)
                 .orElseThrow(NotFoundException::new);
+        final String previousOperationSetup = line.getOperationSetup();
         mapToEntity(lineDTO, line);
-        lineRepository.save(line);
+        final Line savedLine = lineRepository.save(line);
+        lineDeviceSyncService.syncFromLineSave(savedLine, previousOperationSetup);
     }
 
     public void delete(final Long id) {
@@ -83,6 +93,15 @@ public class LineService {
         lineDTO.setCreatedBy(line.getCreatedBy());
         lineDTO.setUpdatedBy(line.getUpdatedBy());
         lineDTO.setStatus(line.getStatus());
+        lineDTO.setComputingProductivity(line.getComputingProductivity());
+        lineDTO.setCycleTime(line.getCycleTime());
+        lineDTO.setEmployeeEnroll(line.getEmployeeEnroll());
+        lineDTO.setMaxDailyOutput(line.getMaxDailyOutput());
+        lineDTO.setMaxShiftOutput(line.getMaxShiftOutput());
+        lineDTO.setBatchesPerDay(line.getBatchesPerDay());
+        lineDTO.setLineType(line.getLineType());
+        lineDTO.setStageArrange(line.getStageArrange());
+        lineDTO.setOperationSetup(line.getOperationSetup());
 
         // Sao chép Team có kiểm soát
         if (line.getTeam() != null) {
@@ -122,6 +141,15 @@ public class LineService {
         line.setCreatedBy(lineDTO.getCreatedBy());
         line.setUpdatedBy(lineDTO.getUpdatedBy());
         line.setStatus(lineDTO.getStatus());
+        line.setComputingProductivity(lineDTO.getComputingProductivity());
+        line.setCycleTime(lineDTO.getCycleTime());
+        line.setEmployeeEnroll(lineDTO.getEmployeeEnroll());
+        line.setMaxDailyOutput(lineDTO.getMaxDailyOutput());
+        line.setMaxShiftOutput(lineDTO.getMaxShiftOutput());
+        line.setBatchesPerDay(lineDTO.getBatchesPerDay());
+        line.setLineType(lineDTO.getLineType());
+        line.setStageArrange(lineDTO.getStageArrange());
+        line.setOperationSetup(lineDTO.getOperationSetup());
         final Team team = lineDTO.getTeam() == null ? null : teamRepository.findById(lineDTO.getTeam().getId())
                 .orElseThrow(() -> new NotFoundException("team not found"));
         line.setTeam(team);

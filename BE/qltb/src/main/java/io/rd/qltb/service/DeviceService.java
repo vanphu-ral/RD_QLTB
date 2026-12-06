@@ -55,11 +55,15 @@ public class DeviceService {
     private final GlobalConfig globalConfig ;
     private final PlanResultDetailRepository planResultDetailRepository;
     private final PlanResultRepository planResultRepository;
+    private final LineDeviceSyncService lineDeviceSyncService;
+    private final ScadaSyncService scadaSyncService;
 
     public DeviceService(EntityManager entityManager, final DeviceRepository deviceRepository,
                          final DeviceGroupRepository deviceGroupRepository, DeviceGroupService deviceGroupService, final LineRepository lineRepository,
                          final BranchRepository branchRepository, final TeamRepository teamRepository,
-                         final ApplicationEventPublisher publisher, GlobalConfig globalConfig, PlanResultDetailRepository planResultDetailRepository, PlanResultRepository planResultRepository) {
+                         final ApplicationEventPublisher publisher, GlobalConfig globalConfig, PlanResultDetailRepository planResultDetailRepository, PlanResultRepository planResultRepository,
+                         final LineDeviceSyncService lineDeviceSyncService,
+                         final ScadaSyncService scadaSyncService) {
         this.entityManager = entityManager;
         this.deviceRepository = deviceRepository;
         this.deviceGroupRepository = deviceGroupRepository;
@@ -71,6 +75,8 @@ public class DeviceService {
         this.globalConfig = globalConfig;
         this.planResultDetailRepository = planResultDetailRepository;
         this.planResultRepository = planResultRepository;
+        this.lineDeviceSyncService = lineDeviceSyncService;
+        this.scadaSyncService = scadaSyncService;
     }
     @Transactional
     public Page<DeviceDTO> findDevicesPaged(Map<String, Object> filters, int page, int pageSize) {
@@ -343,6 +349,7 @@ public class DeviceService {
                 .orElseThrow(NotFoundException::new);
     }
 
+    @Transactional
     public Long create(final DeviceDTO deviceDTO) {
         Device item = deviceRepository.findByQrCode(deviceDTO.getCode()).orElse(null);
         if(item != null){
@@ -356,15 +363,21 @@ public class DeviceService {
             savedDevice.setQrCode(deviceDTO.getCode()+"-"+globalConfig.createNumberPrefix(count,6)); // Tạo mã thiết bị theo định dạng
             savedDevice.setName(deviceDTO.getName()+" - " +deviceDTO.getCode()+"-"+globalConfig.createNumberPrefix(count,6));
             System.out.println("Generated Code: " + savedDevice.getQrCode());
-            return deviceRepository.save(savedDevice).getId();
+            Device finalDevice = deviceRepository.save(savedDevice);
+            lineDeviceSyncService.syncFromDeviceChange(finalDevice, null);
+            scadaSyncService.syncNewDevice(finalDevice);
+            return finalDevice.getId();
         }
     }
+    @Transactional
     public List<Long> creates(final List<DeviceDTO> deviceDTO) {
         List<Long> createdIds = new ArrayList<>();
         for (DeviceDTO dto : deviceDTO) {
             Device entity;
+            Line previousLine = null;
             if (dto.getId() != null) {
                 entity = deviceRepository.findById(dto.getId()).orElse(new Device());
+                previousLine = entity.getLine();
             } else {
                 entity = new Device();
             }
@@ -373,11 +386,16 @@ public class DeviceService {
             Long count = deviceRepository.countByGroupId(saved.getGroup().getId());
             saved.setCode(dto.getCode()+"-"+globalConfig.createNumberPrefix(count,6)); // Tạo mã thiết bị theo định dạng
 
-            deviceRepository.save(saved);
-            createdIds.add(saved.getId());
+            Device finalSaved = deviceRepository.save(saved);
+            lineDeviceSyncService.syncFromDeviceChange(finalSaved, previousLine);
+            if (dto.getId() == null) {
+                scadaSyncService.syncNewDevice(finalSaved);
+            }
+            createdIds.add(finalSaved.getId());
         }
         return createdIds;
     }
+    @Transactional
     public ResponseEntity<?> update(final Long id, final DeviceDTO deviceDTO) {
         Device existingDevice = deviceRepository.findByQrCode(deviceDTO.getQrCode()).orElse(null);
         if(existingDevice != null && !existingDevice.getId().equals(id)){
@@ -385,8 +403,10 @@ public class DeviceService {
         }else {
             final Device device = deviceRepository.findById(id)
                     .orElseThrow(NotFoundException::new);
+            final Line previousLine = device.getLine();
             mapToEntity(deviceDTO, device);
-            deviceRepository.save(device);
+            final Device savedDevice = deviceRepository.save(device);
+            lineDeviceSyncService.syncFromDeviceChange(savedDevice, previousLine);
             return ResponseEntity.ok(id);
         }
     }
@@ -444,6 +464,7 @@ public class DeviceService {
         deviceDTO.setUpdatedBy(device.getUpdatedBy());
         deviceDTO.setSupplier(device.getSupplier());
         deviceDTO.setModelCode(device.getModelCode());
+        deviceDTO.setMachineType(device.getMachineType());
         // Sao chép DeviceGroup có kiểm soát
         if (device.getGroup() != null) {
             DeviceGroup groupCopy = new DeviceGroup();
@@ -572,6 +593,7 @@ public class DeviceService {
         device.setUpdatedBy(deviceDTO.getUpdatedBy());
         device.setSupplier(deviceDTO.getSupplier());
         device.setModelCode(deviceDTO.getModelCode());
+        device.setMachineType(deviceDTO.getMachineType());
         final DeviceGroup group = deviceDTO.getGroup() == null ? null : deviceGroupRepository.findById(deviceDTO.getGroup().getId())
                 .orElseThrow(() -> new NotFoundException("group not found"));
         device.setGroup(group);

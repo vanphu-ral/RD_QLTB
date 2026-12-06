@@ -55,6 +55,33 @@ public class Line {
     @Column
     private Integer status;
 
+    @Column(name = "computing_productivity")
+    private Integer computingProductivity;
+
+    @Column(name = "cycle_time")
+    private Double cycleTime;
+
+    @Column(name = "employee_enroll")
+    private Integer employeeEnroll;
+
+    @Column(name = "max_daily_output")
+    private Double maxDailyOutput;
+
+    @Column(name = "max_shift_output")
+    private Double maxShiftOutput;
+
+    @Column(name = "batches_per_day")
+    private Double batchesPerDay;
+
+    @Column(name = "line_type")
+    private String lineType;
+
+    @Column(name = "stage_arrange")
+    private String stageArrange;
+
+    @Column(name = "operation_setup", columnDefinition = "TEXT")
+    private String operationSetup;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "team_id")
     private Team team;

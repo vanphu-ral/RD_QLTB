@@ -27,6 +27,8 @@ export class Device {
     updatedAt?: Date;
     createdBy?: string;
     updatedBy?: string;
+    modelCode?: string;
+    machineType?: string;
     group?: any;
     line?: any;
     branch?: any;

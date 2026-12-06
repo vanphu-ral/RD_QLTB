@@ -24,6 +24,7 @@ import { DeviceParameterUseService } from '../Service/device-parameter-use.servi
 import { forkJoin } from 'rxjs';
 import { DeviceCurrentSupplyService } from '../Service/device-current-supply.service';
 import { SupplyDetailService } from '../../Supply/Service/supply-detail.service';
+import { MACHINE_TYPE_OPTIONS } from '../../../../enums/machine-type.enum';
 
 @Component({
   selector: 'app-device-detail',
@@ -39,6 +40,7 @@ export class DeviceDetailComponent extends BasePageComponent<Device> {
   listLines: any[] = [];
   listTeams: any[] = [];
   listMaintenanceCycles: any[] = Util.getListMaintenanceCycle(); 
+  listMachineType: any[] = MACHINE_TYPE_OPTIONS;
   listMaterialInit: DeviceSupplyUse[] = [];
   listMaterialCurrent: DeviceSupplyUse[] = [];
   listParameter: DeviceParameterUse[] = [];

@@ -164,6 +164,26 @@
     <div class="row my-3">
       <div class="col-4">
         <p-floatlabel variant="on">
+          <input pInputText id="modelCode" name="modelCode" [(ngModel)]="model.modelCode" autocomplete="off"
+            [disabled]="isViewMode" [fluid]="true"/>
+          <label for="modelCode" class="text-danger">Mã model **</label>
+        </p-floatlabel>
+      </div>
+
+      <div class="col-4">
+        <p-floatlabel variant="on">
+          <p-select [(ngModel)]="model.machineType" [options]="listMachineType" optionLabel="label" optionValue="value"
+            [fluid]="true" [filter]="true" [showClear]="true" [appendTo]="'body'" [disabled]="isViewMode"
+            id="machineType" name="machineType">
+          </p-select>
+          <label for="machineType" class="text-danger">Loại máy **</label>
+        </p-floatlabel>
+      </div>
+    </div>
+
+    <div class="row my-3">
+      <div class="col-4">
+        <p-floatlabel variant="on">
           <input pInputText id="serialNumber" name="serialNumber" [(ngModel)]="model.serialNumber" autocomplete="off" [disabled]="isViewMode" [fluid]="true"/>
           <label for="serialNumber" class="text-danger">Số serial **</label>
         </p-floatlabel>

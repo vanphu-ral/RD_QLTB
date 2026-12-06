@@ -14,6 +14,7 @@ import { map, switchMap } from 'rxjs/operators';
 import { LineService } from '../../../Categories/Line/Service/line.service';
 import { TeamService } from '../../../Categories/Team/Service/team.service';
 import { BranchService } from '../../../Categories/Branch/Service/branch.service';
+import { MACHINE_TYPE_OPTIONS } from '../../../../enums/machine-type.enum';
 import { CustomFilterDirective } from '../../../../directive/app.custom-filter.directive';
 import { SelectModule } from 'primeng/select'; // Just in case it's not exported by SharedModule
 import { ActivatedRoute, Router } from '@angular/router';
@@ -34,6 +35,7 @@ export class DeviceListComponent {
   ref?: DynamicDialogRef;
   frequencyOptions: any[] = [{ label: 'Ngày', value: 'Ngày' }, { label: 'Tuần', value: 'Tuần' }, { label: 'Tháng', value: 'Tháng' }, { label: 'Quỹ', value: 'Quỹ' }, { label: '6 Tháng', value: '6 Tháng' }, { label: 'Năm', value: 'Năm' }];
   statusOptions: any[] = Util.statusDevice();
+  machineTypeOptions: any[] = MACHINE_TYPE_OPTIONS;
 
   allBranches: any[] = [];
   allTeams: any[] = [];
@@ -52,6 +54,8 @@ export class DeviceListComponent {
     { Field: 'id', Header: 'ID', IsHide: true },
     { Field: 'qrCode', Header: 'QR code', IsSearch: true, TypeSearch: 'text' },
     { Field: 'name', Header: 'Tên thiết bị *', IsSearch: true, TypeSearch: 'text' },
+    { Field: 'modelCode', Header: 'Mã model', IsSearch: true, TypeSearch: 'text' },
+    { Field: 'machineType', Header: 'Loại máy', IsSearch: true, TypeSearch: 'select', Options: this.machineTypeOptions, style: { 'min-width': '150px', 'width': '150px' } },
     { Field: 'group.name', Header: 'Tên nhóm thiết bị *', IsSearch: true, TypeSearch: 'select', Options: [], style: { 'min-width': '200px', 'width': '200px' } },
     { Field: 'branch.name', Header: 'Tên ngành sản xuất *', IsSearch: true, TypeSearch: 'select', Options: [], style: { 'min-width': '200px', 'width': '200px' } },
     { Field: 'team.name', Header: 'Tên tổ sản xuất', IsSearch: true, TypeSearch: 'select', Options: [], style: { 'min-width': '200px', 'width': '200px' } },
