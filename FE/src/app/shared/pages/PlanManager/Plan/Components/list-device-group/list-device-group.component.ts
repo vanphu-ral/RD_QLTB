@@ -60,17 +60,22 @@ export class ListDeviceComponent implements OnInit {
         }
     }
 
+    private filterActiveDevices(devices: any[] | undefined): any[] {
+        const branchId = this.model.plan?.branch?.id;
+        const teamId = this.model.plan?.team?.id;
+        return _.filter(devices, (device) => {
+            const isMatchBranch = !branchId || _.get(device, 'branch.id') === branchId;
+            const isMatchTeam = !teamId || _.get(device, 'team.id') === teamId;
+            const isActive = _.get(device, 'status') === 1;
+            return isMatchBranch && isMatchTeam && isActive;
+        });
+    }
+
     handleBranchChange(data: any) {
         const branchId = data?.id;
-        const teamId = this.model.plan?.team?.id;
         if (!branchId) return;
         const filteredDeviceGroups = _.filter(this.listDeviceGroupBase, (deviceGroup) => {
-            const groupDevices = deviceGroup.groupDevices || [];
-            return _.some(groupDevices, (device) => {
-                const matchBranch = _.get(device, 'branch.id') === branchId;
-                const matchTeam = !teamId || _.get(device, 'team.id') === teamId;
-                return matchBranch && matchTeam;
-            });
+            return this.filterActiveDevices(deviceGroup.groupDevices).length > 0;
         });
         this.listDeviceGroupByBranches = filteredDeviceGroups;
         this.cdr.detectChanges();
@@ -136,13 +141,7 @@ export class ListDeviceComponent implements OnInit {
                 row.sampleReports = [];
             }
 
-            const branchId = this.model.plan?.branch?.id;
-            const teamId = this.model.plan?.team?.id;
-            const filteredDevices = _.filter(row.deviceGroup.groupDevices, (device) => {
-                const isMatchBranch = !branchId || _.get(device, 'branch.id') === branchId;
-                const isMatchTeam = !teamId || _.get(device, 'team.id') === teamId;
-                return isMatchBranch && isMatchTeam;
-            });
+            const filteredDevices = this.filterActiveDevices(row.deviceGroup.groupDevices);
 
             row.selectableDevices = filteredDevices;
             row.selectedDevices = filteredDevices; 
@@ -244,15 +243,9 @@ export class ListDeviceComponent implements OnInit {
                     sr.branch?.id === this.model.plan?.branch?.id
                 );
 
-                const branchId = this.model.plan?.branch?.id;
-                const teamId = this.model.plan?.team?.id;
-                row.selectableDevices = _.filter(row.deviceGroup.groupDevices, (device) => {
-                    const isMatchBranch = !branchId || _.get(device, 'branch.id') === branchId;
-                    const isMatchTeam = !teamId || _.get(device, 'team.id') === teamId;
-                    return isMatchBranch && isMatchTeam;
-                });
+                row.selectableDevices = this.filterActiveDevices(row.deviceGroup.groupDevices);
                 row.selectedDevices = (this.model.devices || [])
-                    .filter(d => _.get(d, 'device.group.id') === row.deviceGroup.id)
+                    .filter(d => _.get(d, 'device.group.id') === row.deviceGroup.id && _.get(d, 'device.status') === 1)
                     .map(d => d.device);
             }
         });

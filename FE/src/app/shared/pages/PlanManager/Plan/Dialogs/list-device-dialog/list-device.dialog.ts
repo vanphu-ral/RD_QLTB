@@ -38,11 +38,9 @@ export class ListDeviceDialog {
 
     ngOnInit() {
         this.deviceService.getByGroupId(this.group.id).subscribe(devices => {
-            if (this.plan?.team) {
-                this.listDeviceOptions = devices.filter((device: any) => device.team?.id === this.plan.team.id);
-            } else {
-                this.listDeviceOptions = devices;
-            }
+            this.listDeviceOptions = devices.filter((device: any) =>
+                device.status === 1 && (!this.plan?.team || device.team?.id === this.plan.team.id)
+            );
             this.ListDevice = this.data
                 .filter((device: any) => device.device.status === 1 && (!this.plan?.team || device.device.team?.id === this.plan.team.id)) 
                 .map((device: any) => ({

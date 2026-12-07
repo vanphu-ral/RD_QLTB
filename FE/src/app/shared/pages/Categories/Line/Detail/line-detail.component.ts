@@ -75,10 +75,12 @@ export class LineDetailComponent extends BasePageComponent<Line> {
       this.cdr.detectChanges();
     });
     this.deviceApi.getAll().subscribe((devices) => {
-      this.listDevices = (devices || []).map((d: any) => ({
-        ...d,
-        displayLabel: d.code ? `${d.code} - ${d.name || ''}` : (d.name || ''),
-      }));
+      this.listDevices = (devices || [])
+        .filter((d: any) => d.isMappingScada === true)
+        .map((d: any) => ({
+          ...d,
+          displayLabel: d.code ? `${d.code} - ${d.name || ''}` : (d.name || ''),
+        }));
       this.cdr.detectChanges();
     });
     this.apiService.getUsers().subscribe(users => {
