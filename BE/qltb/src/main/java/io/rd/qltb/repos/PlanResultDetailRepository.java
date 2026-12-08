@@ -15,6 +15,9 @@ import java.util.List;
 public interface PlanResultDetailRepository extends JpaRepository<PlanResultDetail, Long> {
 
     PlanResultDetail findFirstByPlanResultId(Long id);
+    
+    // === NEW: Check if PlanResult has details (for relocation) ===
+    boolean existsByPlanResultId(Long planResultId);
     List<PlanResultDetail> findByPlanResultId(Long id);
     @Query(value = "SELECT a.* FROM  plan_result_details a" +
             " inner join plan_results b on b.id = a.plan_result_id" +

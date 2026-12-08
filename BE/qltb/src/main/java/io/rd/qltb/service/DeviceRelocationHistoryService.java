@@ -7,10 +7,12 @@ import io.rd.qltb.model.DeviceRelocationHistoryViewDTO;
 import io.rd.qltb.repos.*;
 import io.rd.qltb.util.NotFoundException;
 import io.rd.qltb.util.ReferencedException;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import java.util.Objects;
 
 
 @Service
@@ -22,6 +24,7 @@ public class DeviceRelocationHistoryService {
     private final BranchRepository branchRepository;
     private final LineRepository lineRepository;
     private final TeamRepository teamRepository;
+    private final PlanService planService;
 
     public DeviceRelocationHistoryService(
             final DeviceRelocationHistoryRepository deviceRelocationHistoryRepository,
@@ -29,13 +32,15 @@ public class DeviceRelocationHistoryService {
             final FactoryRepository factoryRepository,
             final BranchRepository branchRepository,
             final LineRepository lineRepository,
-            final TeamRepository teamRepository) {
+            final TeamRepository teamRepository,
+            final PlanService planService) {
         this.deviceRelocationHistoryRepository = deviceRelocationHistoryRepository;
         this.deviceRepository = deviceRepository;
         this.factoryRepository = factoryRepository;
         this.branchRepository = branchRepository;
         this.lineRepository = lineRepository;
         this.teamRepository = teamRepository;
+        this.planService = planService;
     }
 
     public List<DeviceRelocationHistoryDTO> findAll() {
@@ -51,10 +56,24 @@ public class DeviceRelocationHistoryService {
                 .orElseThrow(NotFoundException::new);
     }
 
+    @Transactional
     public Long create(final DeviceRelocationHistoryDTO deviceRelocationHistoryDTO) {
         final DeviceRelocationHistory deviceRelocationHistory = new DeviceRelocationHistory();
         mapToEntity(deviceRelocationHistoryDTO, deviceRelocationHistory);
-        return deviceRelocationHistoryRepository.save(deviceRelocationHistory).getId();
+        DeviceRelocationHistory saved = deviceRelocationHistoryRepository.save(deviceRelocationHistory);
+        
+        // === NEW: Chốt kế hoạch ngành cũ nếu Branch/Team thay đổi ===
+        boolean branchOrTeamChanged = !Objects.equals(deviceRelocationHistoryDTO.getOldBranchId(), deviceRelocationHistoryDTO.getNewBranchId())
+                || !Objects.equals(deviceRelocationHistoryDTO.getOldTeamId(), deviceRelocationHistoryDTO.getNewTeamId());
+        
+        if (branchOrTeamChanged && deviceRelocationHistoryDTO.getDevice() != null) {
+            planService.closePlansOnDeviceRelocation(
+                    deviceRelocationHistoryDTO.getDevice().getId(),
+                    deviceRelocationHistoryDTO.getMovedAt()
+            );
+        }
+        
+        return saved.getId();
     }
 
     public void update(final Long id, final DeviceRelocationHistoryDTO deviceRelocationHistoryDTO) {

@@ -10,11 +10,13 @@ import io.rd.qltb.events.BeforeDeletePlanType;
 import io.rd.qltb.model.*;
 import io.rd.qltb.model.response.PlanSaveDetailLog;
 import io.rd.qltb.model.response.PlanUpdateResponse;
+import io.rd.qltb.rest.DeviceRelocationHistoryResource;
 import io.rd.qltb.repos.*;
 import io.rd.qltb.util.NotFoundException;
 import io.rd.qltb.util.ReferencedException;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,7 +36,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import static io.rd.qltb.config.ConstantStatusGlobal.DAY_OFF;
 import static io.rd.qltb.config.ConstantStatusGlobal.DELETED;
+import static io.rd.qltb.config.ConstantStatusGlobal.COMPLETED;
 
 
 @Service
@@ -699,7 +703,7 @@ public class PlanService {
         List<PlanDetail> details = buildPlanDetails(plan, request, userName);
         List<PlanDetail> savedDetails = addDetailToSampleReport(details);// chuyển detail sang JSON
         planDetailRepository.saveAll(savedDetails);
-        autoCreatePlanResult(details);
+        autoCreatePlanResult(details, false); // createPlan -> isUpdatePlan = false
         if(plan.getPlanType().getCode().equals("DAILYCHECK")){
             createApproveForManager(plan, savedDetails);
         }
@@ -844,7 +848,7 @@ public class PlanService {
         ObjectMapper mapper = new ObjectMapper();
         List<PlanDetail> savedDetails = addDetailToSampleReport(newDetails);// chuyển detail sang JSON
         planDetailRepository.saveAll(savedDetails);
-        autoCreatePlanResult(savedDetails);
+        autoCreatePlanResult(savedDetails, true); // updatePlan -> isUpdatePlan = true
         if (planUpdateResponse.getStatus().equals("SUCCESS")) {
             planUpdateResponse.setMessage("Cập nhật kế hoạch thành công");
         }else{
@@ -882,28 +886,31 @@ public class PlanService {
             throw new RuntimeException("Error while processing Plan log", e);
         }
     }
-    public void autoCreatePlanResult(List<PlanDetail> planDetails) {
+    public void autoCreatePlanResult(List<PlanDetail> planDetails, boolean isUpdatePlan) {
         for (PlanDetail planDetail : planDetails) {
             Plan plan = planDetail.getPlan();
             if (plan.getPlanType().getCode().equals("DAILYCHECK")) {
-                // tạo plan Result cho tháng hiện tại
-                // Lấy tháng hiện tại
-                YearMonth currentMonth = YearMonth.from(plan.getFromDate());
+                // === Tính startDate: updatePlan -> MAX(fromDate, today), createPlan -> fromDate ===
+                LocalDate fromDate = plan.getFromDate().toLocalDate();
+                LocalDate startDate = isUpdatePlan ? (fromDate.isAfter(LocalDate.now()) ? fromDate : LocalDate.now()) : fromDate;
+                LocalDate endDate = plan.getToDate().toLocalDate();
+                
+                if (startDate.isAfter(endDate)) {
+                    continue; // Không sinh PlanResult
+                }
+                
                 String manager = deviceRepository.findById(planDetail.getDevice().getId()).orElseThrow().getUserManager();
-                Duration duration = Duration.between(plan.getFromDate(), plan.getToDate());
-                Integer startDay = plan.getFromDate().getDayOfMonth();
-                // Duyệt từng ngày trong tháng
-                for (int day = 0; day <= duration.toDays(); day++) {
-                    LocalDate date = currentMonth.atDay(startDay);
-                    // Trả về LocalDateTime lúc 00:00 của ngày đó
-                    LocalDateTime dateTime = date.atTime(17, 00, 00);
-                    List<PlanResult> planResultCheck = planResultRepository.findByPlanDetailIdAndDateTestLike(planDetail.getId(), "%"+date.toString()+"%");
-                    if (planResultCheck.size() > 0) {
+                
+                // === SỬA LỖI: Dùng plusDays thay vì atDay để hỗ trợ kế hoạch vắt qua tháng ===
+                for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(1)) {
+                    LocalDateTime dateTime = date.atTime(17, 0, 0);
+                    List<PlanResult> planResultCheck = planResultRepository.findByPlanDetailIdAndDateTestLike(planDetail.getId(), "%" + date.toString() + "%");
+                    if (!planResultCheck.isEmpty()) {
                         for (PlanResult pr : planResultCheck) {
                             pr.setUserTest(planDetail.getManager());
                             planResultRepository.save(pr);
                         }
-                    }else {
+                    } else {
                         PlanResult planResult = new PlanResult();
                         planResult.setPlanDetail(planDetail);
                         planResult.setCreatedAt(java.time.LocalDateTime.now());
@@ -917,10 +924,115 @@ public class PlanService {
                         planResult.setUserTest(planDetail.getManager());
                         planResultService.create(planResultService.mapToDTO(planResult, new PlanResultDTO()));
                     }
-                    startDay++;
                 }
             }
         }
+    }
+
+    // === NEW: Chốt kế hoạch khi thiết bị điều chuyển ngành/tổ ===
+    @Transactional
+    public void closePlansOnDeviceRelocation(Long deviceId, LocalDateTime movedAt) {
+        LocalDate movedDate = movedAt.toLocalDate();
+        
+        // 1. DAILYCHECK: Chốt PlanResult từ movedDate
+        List<PlanDetail> dailyCheckDetails = planDetailRepository.findActiveDailyCheckDetailsByDeviceIdAndDateFrom(deviceId, movedDate);
+        closeDailyCheckResults(dailyCheckDetails, movedDate);
+        
+        // 2. MAINTENANCE: Chốt PlanDetail chưa hoàn thành
+        List<PlanDetail> maintenanceDetails = planDetailRepository.findActiveMaintenanceDetailsToClose(deviceId, movedDate);
+        closeMaintenancePlanDetails(maintenanceDetails);
+    }
+
+    private void closeDailyCheckResults(List<PlanDetail> planDetails, LocalDate movedDate) {
+        for (PlanDetail pd : planDetails) {
+            List<PlanResult> results = planResultRepository.findByPlanDetailIdAndDateTestOnOrAfter(pd.getId(), movedDate);
+            for (PlanResult pr : results) {
+                // Chỉ chốt nếu chưa có PlanResultDetail VÀ chưa phải DAY_OFF
+                boolean hasDetails = planResultDetailRepository.existsByPlanResultId(pr.getId());
+                if (!hasDetails && pr.getStatus() != DAY_OFF) {
+                    pr.setStatus(DAY_OFF); // 15
+                    planResultRepository.save(pr);
+                }
+                // Nếu đã có detail -> giữ nguyên (kể cả đúng ngày movedDate)
+            }
+        }
+    }
+
+    private void closeMaintenancePlanDetails(List<PlanDetail> planDetails) {
+        for (PlanDetail pd : planDetails) {
+            if (pd.getStatus() != DAY_OFF) {
+                pd.setStatus(DAY_OFF); // 15
+                planDetailRepository.save(pd);
+                
+                // Cũng chốt PlanResult của dòng này nếu có và chưa có detail
+                List<PlanResult> results = planResultRepository.findByPlanDetailId(pd.getId());
+                for (PlanResult pr : results) {
+                    boolean hasDetails = planResultDetailRepository.existsByPlanResultId(pr.getId());
+                    if (!hasDetails && pr.getStatus() != DAY_OFF) {
+                        pr.setStatus(DAY_OFF);
+                        planResultRepository.save(pr);
+                    }
+                }
+            }
+        }
+    }
+
+    // === NEW: Preview API cho MoveDeviceDialog ===
+    public DeviceRelocationHistoryResource.PreviewPlansResponse getRelocationPreview(Long deviceId) {
+        DeviceRelocationHistoryResource.PreviewPlansResponse response = new DeviceRelocationHistoryResource.PreviewPlansResponse();
+        
+        // 1. Tìm PlanDetail DAILYCHECK active của device
+        List<PlanDetail> dailyCheckDetails = planDetailRepository.findActiveDailyCheckDetailsByDeviceId(deviceId);
+        
+        // 2. Tìm PlanDetail MAINTENANCE active của device
+        List<PlanDetail> maintenanceDetails = planDetailRepository.findActiveMaintenanceDetailsByDeviceId(deviceId);
+        
+        boolean hasAffected = !dailyCheckDetails.isEmpty() || !maintenanceDetails.isEmpty();
+        response.setHasAffectedPlans(hasAffected);
+        
+        if (!hasAffected) {
+            response.setPlans(new ArrayList<>());
+            return response;
+        }
+        
+        LocalDate today = LocalDate.now();
+        List<DeviceRelocationHistoryResource.PlanSummary> planSummaries = new ArrayList<>();
+        
+        // DAILYCHECK: Group by Plan
+        Map<Long, List<PlanDetail>> dailyByPlan = dailyCheckDetails.stream()
+                .collect(Collectors.groupingBy(pd -> pd.getPlan().getId()));
+        for (Map.Entry<Long, List<PlanDetail>> entry : dailyByPlan.entrySet()) {
+            PlanDetail sample = entry.getValue().get(0);
+            DeviceRelocationHistoryResource.PlanSummary ps = new DeviceRelocationHistoryResource.PlanSummary();
+            ps.setPlanId(sample.getPlan().getId());
+            ps.setPlanCode(sample.getPlan().getCode());
+            ps.setPlanName(sample.getPlan().getName());
+            ps.setPlanType("DAILYCHECK");
+            ps.setAffectedDeviceCount(entry.getValue().size());
+            // Ước lượng số PlanResult sẽ chốt (từ today đến plan.toDate)
+            long days = ChronoUnit.DAYS.between(today, sample.getPlan().getToDate().toLocalDate()) + 1;
+            ps.setEstimatedAffectedRecords(days > 0 ? days * entry.getValue().size() : 0);
+            planSummaries.add(ps);
+        }
+        
+        // MAINTENANCE: Group by Plan
+        Map<Long, List<PlanDetail>> maintByPlan = maintenanceDetails.stream()
+                .collect(Collectors.groupingBy(pd -> pd.getPlan().getId()));
+        for (Map.Entry<Long, List<PlanDetail>> entry : maintByPlan.entrySet()) {
+            PlanDetail sample = entry.getValue().get(0);
+            DeviceRelocationHistoryResource.PlanSummary ps = new DeviceRelocationHistoryResource.PlanSummary();
+            ps.setPlanId(sample.getPlan().getId());
+            ps.setPlanCode(sample.getPlan().getCode());
+            ps.setPlanName(sample.getPlan().getName());
+            ps.setPlanType("MAINTENANCE");
+            ps.setAffectedDeviceCount(entry.getValue().size());
+            // Số PlanDetail sẽ chốt
+            ps.setEstimatedAffectedRecords(entry.getValue().size());
+            planSummaries.add(ps);
+        }
+        
+        response.setPlans(planSummaries);
+        return response;
     }
 // ================================================================
 // COMMON SUPPORT METHODS

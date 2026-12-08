@@ -18,3 +18,18 @@ export class DeviceRelocationHistory {
 
     device?: any
 }
+
+// Preview API response for MoveDeviceDialog
+export interface PlanSummary {
+    planId: number;
+    planCode: string;
+    planName: string;
+    planType: string;
+    affectedDeviceCount: number;
+    estimatedAffectedRecords: number;
+}
+
+export interface PreviewPlansResponse {
+    hasAffectedPlans: boolean;
+    plans: PlanSummary[];
+}

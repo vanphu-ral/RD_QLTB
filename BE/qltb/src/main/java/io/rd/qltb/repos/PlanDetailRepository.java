@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface PlanDetailRepository extends JpaRepository<PlanDetail, Long> {
@@ -128,7 +129,7 @@ public interface PlanDetailRepository extends JpaRepository<PlanDetail, Long> {
            "    WHERE DATE(pr.date_test) = :today OR DATE(pr.updated_at) = :today " +
            "    GROUP BY pr.plan_detail_id " +
            ") pr_today ON pr_today.plan_detail_id = pd.id " +
-           "WHERE (p.status IS NULL OR p.status != 10) AND (pd.status IS NULL OR pd.status != 10) " +
+           "WHERE (p.status IS NULL OR p.status != 10) AND (pd.status IS NULL OR pd.status NOT IN (10, 15)) " +
            "  AND pt.code IN ('DAILYCHECK', 'MAINTENANCE') " +
            "  AND (:planType IS NULL OR :planType = '' OR pt.code = :planType) " +
            "  AND ( " +
@@ -147,4 +148,65 @@ public interface PlanDetailRepository extends JpaRepository<PlanDetail, Long> {
            @Param("username") String username,
            @Param("planType") String planType,
            @Param("today") String today);
+
+    // === NEW: Query cho điều chuyển thiết bị ===
+    
+    @Query("SELECT pd FROM PlanDetail pd " +
+           "JOIN FETCH pd.plan p " +
+           "JOIN FETCH p.planType pt " +
+           "LEFT JOIN FETCH pd.device d " +
+           "WHERE pd.device.id = :deviceId " +
+           "AND pt.code = 'DAILYCHECK' " +
+           "AND (p.status IS NULL OR p.status != 10) " +
+           "AND (pd.status IS NULL OR pd.status NOT IN (10, 15)) " +
+           "AND p.toDate >= :movedDate")
+    List<PlanDetail> findActiveDailyCheckDetailsByDeviceIdAndDateFrom(
+            @Param("deviceId") Long deviceId,
+            @Param("movedDate") LocalDate movedDate);
+
+    @Query("SELECT pd FROM PlanDetail pd " +
+           "JOIN FETCH pd.plan p " +
+           "JOIN FETCH p.planType pt " +
+           "LEFT JOIN FETCH pd.device d " +
+           "WHERE pd.device.id = :deviceId " +
+           "AND pt.code = 'MAINTENANCE' " +
+           "AND (p.status IS NULL OR p.status != 10) " +
+           "AND pd.status != 5 " +
+           "AND (pd.status IS NULL OR pd.status NOT IN (10, 15)) " +
+           "AND NOT EXISTS (SELECT 1 FROM PlanResult pr WHERE pr.planDetail.id = pd.id AND EXISTS (SELECT 1 FROM PlanResultDetail prd WHERE prd.planResult.id = pr.id)) " +
+           "AND NOT EXISTS (SELECT 1 FROM Acceptance a WHERE a.planDetailId = pd.id AND (a.status IS NULL OR a.status != 10)) " +
+           "AND ( " +
+           "    (pd.estimatedTime IS NOT NULL AND MONTH(pd.estimatedTime) >= MONTH(:movedDate) AND YEAR(pd.estimatedTime) >= YEAR(:movedDate)) " +
+           "    OR (pd.estimatedTime IS NULL AND p.toDate >= :movedDate) " +
+           ")")
+    List<PlanDetail> findActiveMaintenanceDetailsToClose(
+            @Param("deviceId") Long deviceId,
+            @Param("movedDate") LocalDate movedDate);
+
+    // Query tìm PlanDetail DAILYCHECK active của device (dùng cho preview API)
+    @Query("SELECT pd FROM PlanDetail pd " +
+           "JOIN FETCH pd.plan p " +
+           "JOIN FETCH p.planType pt " +
+           "LEFT JOIN FETCH pd.device d " +
+           "WHERE pd.device.id = :deviceId " +
+           "AND pt.code = 'DAILYCHECK' " +
+           "AND (p.status IS NULL OR p.status != 10) " +
+           "AND (pd.status IS NULL OR pd.status NOT IN (10, 15))")
+    List<PlanDetail> findActiveDailyCheckDetailsByDeviceId(
+            @Param("deviceId") Long deviceId);
+
+    // Query tìm PlanDetail MAINTENANCE active của device (dùng cho preview API)
+    @Query("SELECT pd FROM PlanDetail pd " +
+           "JOIN FETCH pd.plan p " +
+           "JOIN FETCH p.planType pt " +
+           "LEFT JOIN FETCH pd.device d " +
+           "WHERE pd.device.id = :deviceId " +
+           "AND pt.code = 'MAINTENANCE' " +
+           "AND (p.status IS NULL OR p.status != 10) " +
+           "AND pd.status != 5 " +
+           "AND (pd.status IS NULL OR pd.status NOT IN (10, 15)) " +
+           "AND NOT EXISTS (SELECT 1 FROM PlanResult pr WHERE pr.planDetail.id = pd.id AND EXISTS (SELECT 1 FROM PlanResultDetail prd WHERE prd.planResult.id = pr.id)) " +
+           "AND NOT EXISTS (SELECT 1 FROM Acceptance a WHERE a.planDetailId = pd.id AND (a.status IS NULL OR a.status != 10))")
+    List<PlanDetail> findActiveMaintenanceDetailsByDeviceId(
+            @Param("deviceId") Long deviceId);
 }

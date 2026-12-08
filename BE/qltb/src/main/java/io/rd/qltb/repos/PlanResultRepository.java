@@ -5,7 +5,9 @@ import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 
@@ -50,4 +52,10 @@ public interface PlanResultRepository extends JpaRepository<PlanResult, Long> {
             "ORDER BY last_checked_time DESC", nativeQuery = true)
     List<Object[]> findCheckedDevicesToday(@org.springframework.data.repository.query.Param("username") String username,
                                           @org.springframework.data.repository.query.Param("today") String today);
+
+    // === NEW: Query cho điều chuyển thiết bị ===
+    @Query(value = "SELECT * FROM plan_results WHERE plan_detail_id = :planDetailId AND DATE(date_test) >= :fromDate", nativeQuery = true)
+    List<PlanResult> findByPlanDetailIdAndDateTestOnOrAfter(
+            @Param("planDetailId") Long planDetailId,
+            @Param("fromDate") LocalDate fromDate);
 }
