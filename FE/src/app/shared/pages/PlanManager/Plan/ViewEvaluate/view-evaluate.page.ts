@@ -514,7 +514,7 @@ export class ViewEvaluatePage extends BasePageComponent<any> {
 
     if (allSignaturesInDay.size > 0) {
       const imagesHtml = Array.from(allSignaturesInDay)
-        .map(img => `<img src="${img}" style="width: 30px; height: 16px; transform: rotate(90deg); margin-bottom: 4px; display: block;">`)
+        .map(img => `<div style="height: 156px; width: 100%; position: relative;"><img src="${img}" alt="" style="width: 156px; max-width: none; height: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg);"></div>`)
         .join('');
       return this.sanitizer.bypassSecurityTrustHtml(`<div style="display: flex; flex-direction: column; align-items: center;">${imagesHtml}</div>`);
     } else {

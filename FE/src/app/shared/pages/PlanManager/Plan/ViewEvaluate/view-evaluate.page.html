@@ -26,10 +26,10 @@
                                 date:'dd' }} tháng {{ sampleReport.updatedAt | date:'M' }} năm {{ sampleReport.updatedAt
                                 | date:'yyyy' }}</span></th>
                         <ng-container *ngFor="let appr of listUserApprReport">
-                            <th rowspan="3" colspan="4" style="text-align:center;" id="idBranch">
-                                <div *ngFor="let sig of appr.signatures" style="margin-bottom: 10px;">
+                            <th rowspan="3" colspan="4" style="text-align:center; min-width: 240px; vertical-align: middle; padding: 8px 10px;" id="idBranch">
+                                <div *ngFor="let sig of appr.signatures" style="margin-bottom: 8px;">
                                     <img *ngIf="sig" [src]="sig"
-                                        style="width: 120px; height: 60px; display: block; margin: 0 auto;">
+                                        style="width: 240px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 </div>
                             </th>
                         </ng-container>
@@ -64,7 +64,7 @@
                     <tr>
                         <th>Thời gian yêu cầu</th>
                         <th>Ca yêu cầu</th>
-                        <th *ngFor="let day of getDaysArray()">{{ day }}</th>
+                        <th *ngFor="let day of getDaysArray()" style="min-width: 36px;">{{ day }}</th>
                         <ng-container *ngIf="getDaysArray().length < 31">
                             <th *ngFor="let i of [].constructor(31 - getDaysArray().length)"></th>
                         </ng-container>
@@ -181,7 +181,7 @@
                             <p>(*) Ghi chú: Các đơn vị có thể bổ sung tùy theo đặc điểm từng máy móc công nghệ.</p>
                         </td>
                         <td>Người thực hiện ký</td>
-                        <td *ngFor="let day of getDaysArray()" style="padding:0px !important;">
+                        <td *ngFor="let day of getDaysArray()" style="padding: 2px 0 !important; overflow: visible; vertical-align: middle; min-width: 36px;">
                             <span [innerHTML]="hasResultForDay(day)"></span>
                         </td>
                         <ng-container *ngIf="getDaysArray().length < 31">
@@ -193,7 +193,7 @@
                         <td colspan="7" id="sign_week_01" class="text-center align-middle">
                             <ng-container *ngIf="weeklySignatures[1]?.signed">
                                 <img *ngIf="weeklySignatures[1].image" [src]="weeklySignatures[1].image"
-                                    style="width: 100px; height: 50px; object-fit: contain; display: block; margin: 0 auto;">
+                                    style="width: 180px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 <span *ngIf="!weeklySignatures[1].image" style="font-weight: bold;">Đã ký</span>
                             </ng-container>
                         </td>
@@ -201,7 +201,7 @@
                         <td colspan="7" id="sign_week_02" class="text-center align-middle">
                             <ng-container *ngIf="weeklySignatures[2]?.signed">
                                 <img *ngIf="weeklySignatures[2].image" [src]="weeklySignatures[2].image"
-                                    style="width: 100px; height: 50px; object-fit: contain; display: block; margin: 0 auto;">
+                                    style="width: 180px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 <span *ngIf="!weeklySignatures[2].image" style="font-weight: bold;">Đã ký</span>
                             </ng-container>
                         </td>
@@ -209,7 +209,7 @@
                         <td colspan="7" id="sign_week_03" class="text-center align-middle">
                             <ng-container *ngIf="weeklySignatures[3]?.signed">
                                 <img *ngIf="weeklySignatures[3].image" [src]="weeklySignatures[3].image"
-                                    style="width: 100px; height: 50px; object-fit: contain; display: block; margin: 0 auto;">
+                                    style="width: 180px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 <span *ngIf="!weeklySignatures[3].image" style="font-weight: bold;">Đã ký</span>
                             </ng-container>
                         </td>
@@ -217,7 +217,7 @@
                         <td colspan="7" id="sign_week_04" class="text-center align-middle">
                             <ng-container *ngIf="weeklySignatures[4]?.signed">
                                 <img *ngIf="weeklySignatures[4].image" [src]="weeklySignatures[4].image"
-                                    style="width: 100px; height: 50px; object-fit: contain; display: block; margin: 0 auto;">
+                                    style="width: 180px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 <span *ngIf="!weeklySignatures[4].image" style="font-weight: bold;">Đã ký</span>
                             </ng-container>
                         </td>
@@ -225,7 +225,7 @@
                         <td colspan="3" id="sign_week_05" class="text-center align-middle">
                             <ng-container *ngIf="weeklySignatures[5]?.signed">
                                 <img *ngIf="weeklySignatures[5].image" [src]="weeklySignatures[5].image"
-                                    style="width: 100px; height: 50px; object-fit: contain; display: block; margin: 0 auto;">
+                                    style="width: 180px; max-width: 100%; height: auto; object-fit: contain; display: block; margin: 0 auto;">
                                 <span *ngIf="!weeklySignatures[5].image" style="font-weight: bold;">Đã ký</span>
                             </ng-container>
                         </td>
