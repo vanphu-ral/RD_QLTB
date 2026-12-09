@@ -53,17 +53,16 @@ public class ApprovalService {
         }).toList();
     }
     public List<ApprovalResponseDTO> getAllFromTableByUserName(String userName) {
-        // 1. Tìm danh sách GroupUser
+        // 1. Tìm danh sách GroupUser (cho phép user không thuộc nhóm nào vẫn xem được phiếu gán trực tiếp qua username)
         List<ApprovalGroupUser> approvalGroupUsers = approvalGroupUserRepository.findAllByUsername(userName);
-        if (approvalGroupUsers.isEmpty()) {
-            throw new NotFoundException("User not found in any approval group");
+        List<Approval> approvals;
+        if (approvalGroupUsers == null || approvalGroupUsers.isEmpty()) {
+            approvals = approvalRepository.findApprovalsByUsername(userName);
+        } else {
+            List<Long> userIds = approvalGroupUsers.stream().map(ApprovalGroupUser::getId).toList();
+            // 2. Truy vấn danh sách approvals
+            approvals = approvalRepository.findApprovalsByUserIds(userIds, userName);
         }
-
-        List<Long> userIds = approvalGroupUsers.stream().map(ApprovalGroupUser::getId).toList();
-
-        // 2. Truy vấn danh sách approvals (Đảm bảo biến này được định nghĩa tại đây)
-        // ĐẶT BREAKPOINT TẠI ĐÂY: Kiểm tra list approvals có dữ liệu không
-        List<Approval> approvals = approvalRepository.findApprovalsByUserIds(userIds, userName);
 
         if (approvals == null || approvals.isEmpty()) {
             return Collections.emptyList();
@@ -177,14 +176,27 @@ public class ApprovalService {
     }
 
     public void update(final Long id, final ApprovalDTO approvalDTO) {
+        update(id, approvalDTO, null);
+    }
+
+    public void update(final Long id, final ApprovalDTO approvalDTO, final String currentUsername) {
         final Approval approval = approvalRepository.findById(id)
                 .orElseThrow(NotFoundException::new);
         mapToEntity(approvalDTO, approval);
+        if ("plan_details".equals(approval.getEntityType())
+                && approval.getStatus() != null
+                && (approval.getStatus() == 3 || approval.getStatus() == 6)
+                && currentUsername != null && !currentUsername.isBlank()) {
+            // Ghi nhận chính xác người thực tế đã ký/từ chối để hiển thị đúng chữ ký
+            approval.setUsername(currentUsername);
+            approval.setUpdatedBy(currentUsername);
+            approval.setUpdatedAt(LocalDateTime.now());
+        }
+        approvalRepository.save(approval);
         if(approvalRepository.getNumberOfApproveEntity(approval.getEntityId(),approval.getEntityType()) >0){
         String query =" update " + approval.getEntityType() + " set status = 3  WHERE id = " + approval.getEntityId();
         jdbcTemplate.update(query);
         }
-        approvalRepository.save(approval);
 //        // Cập nhật trạng thái của ApprovalRound dựa trên trạng thái của Approval
 //        Integer total = approvalRepository.countByRoundIdAndEntityId(approval.getRound().getId(),approval.getEntityId());
 //        if(approval.getStatus() == 6){

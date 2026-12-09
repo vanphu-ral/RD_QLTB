@@ -14,16 +14,23 @@ public interface ApprovalRepository extends JpaRepository<Approval, Long> {
     List<Approval> findByEntityType(String entityType);
     // Hoặc dùng phương thức tự động của Spring Data
     @Query(
-            value = "SELECT * FROM approvals WHERE user_approval_id IN (:userIds) or username = :username order by status ",
+            value = "SELECT * FROM approvals WHERE user_approval_id IN (:userIds) OR FIND_IN_SET(:username, REPLACE(IFNULL(username, ''), ' ', '')) > 0 ORDER BY status",
             nativeQuery = true
     )
     List<Approval> findApprovalsByUserIds(@Param("userIds") List<Long> userIds,
                                           @Param("username") String username);
+
+    @Query(
+            value = "SELECT * FROM approvals WHERE FIND_IN_SET(:username, REPLACE(IFNULL(username, ''), ' ', '')) > 0 ORDER BY status",
+            nativeQuery = true
+    )
+    List<Approval> findApprovalsByUsername(@Param("username") String username);
+
     @Query(
             value = "SELECT * FROM approvals " +
                     "WHERE entity_id = :entity AND entity_type = :entityType " +
-                    "AND sign_number = (SELECT MAX(sign_number) FROM approvals " +
-                    "                   WHERE entity_id = :entity AND entity_type = :entityType)",
+                    "AND COALESCE(sign_number, 0) = COALESCE((SELECT MAX(sign_number) FROM approvals " +
+                    "                   WHERE entity_id = :entity AND entity_type = :entityType), 0)",
             nativeQuery = true
     )
     List<Approval> findApprovalsByEntityIdAndEntityType(@Param("entity") String entity,

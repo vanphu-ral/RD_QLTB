@@ -161,20 +161,12 @@ export class ViewEvaluatePage extends BasePageComponent<any> {
         // 1. Reset dữ liệu cũ
         this.weeklySignatures = {};
 
-        if (data && data.length > 0) {
-          // 2. Lấy danh sách username duy nhất
-          const usernames = [...new Set(data.map(x => x.username).filter(u => u))];
+        // Chỉ hiển thị chữ ký cho các tuần đã được phê duyệt (status === 3)
+        const approvedItems = (data || []).filter(item => item.status === 3);
 
-          // 3. Gọi API lấy chữ ký
-          this.signatureService.getByListUsernames(usernames).pipe(
-            catchError(err => {
-              console.error('Lỗi lấy danh sách chữ ký plan_details:', err);
-              return of([]); // Trả về mảng rỗng để vẫn chạy logic hiển thị text "Đã ký"
-            })
-          ).subscribe((signatures: any[]) => {
-
-            // 4. Map dữ liệu vào các tuần
-            data.forEach(item => {
+        if (approvedItems.length > 0) {
+          const mapWeeklySignatures = (signatures: any[]) => {
+            approvedItems.forEach(item => {
               if (!item.createdAt) return;
 
               const createdDate = new Date(item.createdAt);
@@ -188,20 +180,37 @@ export class ViewEvaluatePage extends BasePageComponent<any> {
               else if (day <= 28) week = 4;
               else week = 5;
 
-              // Tìm chữ ký tương ứng với username
-              const sig = signatures.find(s => s.username === item.username);
+              const signerUsername = item.updatedBy || item.username;
+              const sig = signatures.find(s => s.username === signerUsername)
+                || signatures.find(s => s.username === item.username);
               const imageLink = sig ? sig.imageLink : null;
 
-              // Lưu vào biến weeklySignatures
-              // Ưu tiên: Nếu tuần đó đã có dữ liệu rồi thì có thể ghi đè (tùy logic, ở đây lấy cái mới nhất tìm thấy)
               this.weeklySignatures[week] = {
                 image: imageLink,
-                signed: true // Đánh dấu là đã có bản ghi
+                signed: true
               };
             });
-
             this.cdr.detectChanges();
-          });
+          };
+
+          // 2. Lấy danh sách username duy nhất
+          const usernames = [...new Set(
+            approvedItems
+              .flatMap(x => [x.updatedBy, x.username])
+              .filter((u): u is string => Boolean(u) && !String(u).includes(','))
+          )];
+
+          if (usernames.length > 0) {
+            // 3. Gọi API lấy chữ ký
+            this.signatureService.getByListUsernames(usernames).pipe(
+              catchError(err => {
+                console.error('Lỗi lấy danh sách chữ ký plan_details:', err);
+                return of([]); // Trả về mảng rỗng để vẫn chạy logic hiển thị text "Đã ký"
+              })
+            ).subscribe((signatures: any[]) => mapWeeklySignatures(signatures));
+          } else {
+            mapWeeklySignatures([]);
+          }
         }
       });
     this.approvalService

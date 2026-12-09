@@ -45,8 +45,10 @@ public class ApprovalResource {
 
     @PutMapping("/{id}")
     public ResponseEntity<Long> updateApproval(@PathVariable(name = "id") final Long id,
-            @RequestBody @Valid final ApprovalDTO approvalDTO) {
-        approvalService.update(id, approvalDTO);
+            @RequestBody @Valid final ApprovalDTO approvalDTO,
+            @AuthenticationPrincipal OidcUser oidcUser) {
+        String currentUsername = oidcUser != null ? oidcUser.getName() : null;
+        approvalService.update(id, approvalDTO, currentUsername);
         return ResponseEntity.ok(id);
     }
 

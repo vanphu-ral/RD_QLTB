@@ -721,6 +721,17 @@ public class PlanService {
             } else {
                 userManager = deviceDTO.getTeam().getManager();
             }
+            if (userManager != null && !userManager.isBlank()) {
+                userManager = Arrays.stream(userManager.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .collect(Collectors.joining(","));
+                if (userManager.isEmpty()) {
+                    userManager = null;
+                }
+            } else {
+                userManager = null;
+            }
             LocalDate current = fromDate;
             while (!current.isAfter(toDate)) {
                 if (current.getDayOfWeek() == DayOfWeek.SATURDAY) {
@@ -731,6 +742,7 @@ public class PlanService {
                     approval.setCreatedBy("admin");
                     approval.setUpdatedBy(null);
                     approval.setStatus(1);
+                    approval.setSignNumber(0);
                     approval.setEntityId(planDetail.getId());
                     approval.setEntityType("plan_details");
                     approval.setUsername(userManager);
