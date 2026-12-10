@@ -7,9 +7,27 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Repository
 public interface ApprovalRepository extends JpaRepository<Approval, Long> {
+    @Query(value = """
+            SELECT a.* FROM approvals a
+            JOIN plan_details pd ON pd.id = a.entity_id
+            JOIN plans p ON p.id = pd.plan_id
+            JOIN plan_types pt ON pt.id = p.plan_type_id
+            WHERE a.entity_type = 'plan_details' AND pd.device_id = :deviceId
+              AND pt.code = 'DAILYCHECK' AND p.status <> 10 AND pd.status <> 10
+              AND a.status = 3 AND a.created_at >= :start AND a.created_at < :endExclusive
+              AND COALESCE(a.sign_number, 0) = (
+                  SELECT COALESCE(MAX(r.sign_number), 0) FROM approvals r
+                  WHERE r.entity_type = a.entity_type AND r.entity_id = a.entity_id)
+            ORDER BY CASE WHEN p.from_date < :endExclusive AND p.to_date >= :start THEN 1 ELSE 0 END,
+                     a.signed_at, a.id
+            """, nativeQuery = true)
+    List<Approval> findWeeklyApprovalsForMonth(@Param("deviceId") Long deviceId,
+            @Param("start") LocalDateTime start, @Param("endExclusive") LocalDateTime endExclusive);
+
     public List<Approval> findByEntityTypeAndEntityId(String entityType, Long entityId);
     List<Approval> findByEntityType(String entityType);
     // Hoặc dùng phương thức tự động của Spring Data

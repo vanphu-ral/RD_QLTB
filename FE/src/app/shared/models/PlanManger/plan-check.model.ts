@@ -13,6 +13,7 @@ export class PlanCheck {
     errorReport: ErrorReport[] = [];
     supplyReplacement?: SupplyReplacement[] = [];
     approvals?: Approval[] = [];
+    weeklyApprovals?: Approval[];
     planDetail?: PlanDetail = new PlanDetail();
     deviceCurrentSupplies?: DeviceCurrentSupply[] = [];
     supplyReplacementHistories?: SupplyReplacementHistory[] = [];

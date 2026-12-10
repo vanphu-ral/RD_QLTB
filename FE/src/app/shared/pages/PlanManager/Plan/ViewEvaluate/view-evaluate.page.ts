@@ -155,9 +155,11 @@ export class ViewEvaluatePage extends BasePageComponent<any> {
   }
 
   loadApprovals(): void {
-    this.approvalService
-      .findApprovalsByEntityIdAndEntityType(this.model.planDetail.id, 'plan_details')
-      .subscribe((data: any[]) => {
+    const weeklyApprovals = this.model.weeklyApprovals;
+    const approvals$ = Array.isArray(weeklyApprovals)
+      ? of(weeklyApprovals)
+      : this.approvalService.findApprovalsByEntityIdAndEntityType(this.model.planDetail.id, 'plan_details');
+    approvals$.subscribe((data: any[]) => {
         // 1. Reset dữ liệu cũ
         this.weeklySignatures = {};
 

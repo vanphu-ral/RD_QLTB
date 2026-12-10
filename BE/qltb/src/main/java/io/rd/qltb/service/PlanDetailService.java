@@ -463,6 +463,10 @@ public class PlanDetailService {
 
         PlanCheckDTO planCheckDTO = new PlanCheckDTO();
         planCheckDTO.setPlanDetail(planDetailDTO);
+        planCheckDTO.setWeeklyApprovals(approvalRepository.findWeeklyApprovalsForMonth(
+                        planDetail.getDevice().getId(), monthDate, monthDate.plusMonths(1)).stream()
+                .map(approval -> approvalService.mapToDTO(approval, new ApprovalDTO()))
+                .toList());
 
         // Lấy Approval
         final List<Approval> approvals = approvalRepository.findByEntityTypeAndEntityId(entityType, id);
