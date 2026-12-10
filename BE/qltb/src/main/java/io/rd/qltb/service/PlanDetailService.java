@@ -568,7 +568,7 @@ public class PlanDetailService {
             return Collections.emptyList();
         }
 
-        List<Integer> statuses = Arrays.asList(DRAFF, IN_PROGRESS,DAY_OFF);
+        List<Integer> statuses = Arrays.asList(DRAFF, APPROVED, IN_PROGRESS, DAY_OFF);
 
         List<PlanDetailDTO> planDetails = planDetailRepository
                 .findAllByDeviceIdAndStatusIn(device.getId(), statuses)

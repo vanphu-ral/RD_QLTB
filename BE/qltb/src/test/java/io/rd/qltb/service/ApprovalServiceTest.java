@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -116,6 +115,8 @@ class ApprovalServiceTest {
         InOrder inOrder = Mockito.inOrder(approvalRepository, jdbcTemplate);
         inOrder.verify(approvalRepository).save(existing);
         inOrder.verify(approvalRepository).getNumberOfApproveEntity(55L, "plan_details");
-        inOrder.verify(jdbcTemplate).update(eq(" update plan_details set status = 3  WHERE id = 55"));
+        inOrder.verify(jdbcTemplate).update(
+                "UPDATE plan_details SET status = ? WHERE id = ? AND (status IS NULL OR status NOT IN (?, ?))",
+                3, 55L, 4, 5);
     }
 }

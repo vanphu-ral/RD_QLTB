@@ -15,6 +15,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import static io.rd.qltb.config.ConstantStatusGlobal.APPROVED;
+import static io.rd.qltb.config.ConstantStatusGlobal.COMPLETED;
+import static io.rd.qltb.config.ConstantStatusGlobal.IN_PROGRESS;
+import static io.rd.qltb.config.ConstantStatusGlobal.REJECTED;
+
 
 @Service
 public class ApprovalService {
@@ -183,9 +188,11 @@ public class ApprovalService {
         final Approval approval = approvalRepository.findById(id)
                 .orElseThrow(NotFoundException::new);
         mapToEntity(approvalDTO, approval);
-        if ("plan_details".equals(approval.getEntityType())
+        String entityType = approval.getEntityType();
+        Long entityId = approval.getEntityId();
+        if ("plan_details".equals(entityType)
                 && approval.getStatus() != null
-                && (approval.getStatus() == 3 || approval.getStatus() == 6)
+                && (approval.getStatus() == APPROVED || approval.getStatus() == REJECTED)
                 && currentUsername != null && !currentUsername.isBlank()) {
             // Ghi nhận chính xác người thực tế đã ký/từ chối để hiển thị đúng chữ ký
             approval.setUsername(currentUsername);
@@ -193,9 +200,14 @@ public class ApprovalService {
             approval.setUpdatedAt(LocalDateTime.now());
         }
         approvalRepository.save(approval);
-        if(approvalRepository.getNumberOfApproveEntity(approval.getEntityId(),approval.getEntityType()) >0){
-        String query =" update " + approval.getEntityType() + " set status = 3  WHERE id = " + approval.getEntityId();
-        jdbcTemplate.update(query);
+        if (approvalRepository.getNumberOfApproveEntity(entityId, entityType) > 0) {
+            if ("plan_details".equals(entityType)) {
+                jdbcTemplate.update(
+                        "UPDATE plan_details SET status = ? WHERE id = ? AND (status IS NULL OR status NOT IN (?, ?))",
+                        APPROVED, entityId, IN_PROGRESS, COMPLETED);
+            } else {
+                jdbcTemplate.update("UPDATE " + entityType + " SET status = ? WHERE id = ?", APPROVED, entityId);
+            }
         }
 //        // Cập nhật trạng thái của ApprovalRound dựa trên trạng thái của Approval
 //        Integer total = approvalRepository.countByRoundIdAndEntityId(approval.getRound().getId(),approval.getEntityId());
