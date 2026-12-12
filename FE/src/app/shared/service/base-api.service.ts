@@ -87,7 +87,7 @@ export abstract class BaseApiService<T> {
   }
 
   getToken(): Observable<string> {
-    const body = new HttpParams().set('grant_type', 'password').set('client_id', 'iso').set('username', 'admin').set('password', '123321');
+    const body = new HttpParams().set('grant_type', 'password').set('client_id', 'iso').set('username', 'admin').set('password', 'RD@2026');
 
     return this.http
       .post<any>(this.tokenUrl, body.toString(), {
